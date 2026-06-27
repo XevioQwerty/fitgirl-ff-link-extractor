@@ -98,11 +98,13 @@ class FitgirlExtractorApp:
         self.browser_var = tk.StringVar(value="Auto-Detect Browser")
         self.browser_combo = ttk.Combobox(controls_frame, textvariable=self.browser_var, state="readonly", width=18)
         self.browser_combo['values'] = (
-                    "Auto-Detect Browser", 
-                    "Google Chrome", 
-                    "Microsoft Edge", 
-                    "Brave", 
-                    "Mozilla Firefox"
+                    "Auto-Detect Browser",
+                    "Google Chrome",
+                    "Chromium",
+                    "Microsoft Edge",
+                    "Brave",
+                    "Mozilla Firefox",
+                    "Zen Browser",
                 )
         self.browser_combo.pack(side="right", padx=(5, 10))
 
@@ -280,6 +282,21 @@ class FitgirlExtractorApp:
                 "/usr/bin/google-chrome-stable",
                 "/var/lib/flatpak/exports/bin/com.google.Chrome" # Common Steam Deck Flatpak path
             ],
+            "Chromium": [
+                r"%ProgramFiles%\Chromium\Application\chrome.exe",
+                r"%ProgramFiles(x86)%\Chromium\Application\chrome.exe",
+                r"%LocalAppData%\Chromium\Application\chrome.exe",
+                "/usr/bin/chromium",
+                "/usr/bin/chromium-browser",
+            ],
+            "Zen Browser": [
+                r"%LocalAppData%\zen\zen.exe",
+                r"%AppData%\zen\zen.exe",
+                r"%ProgramFiles%\Zen Browser\zen.exe",
+                r"%ProgramFiles(x86)%\Zen Browser\zen.exe",
+                "/usr/bin/zen-browser",
+                "/var/lib/flatpak/exports/bin/io.github.zen_browser.zen",
+            ],
             "Microsoft Edge": [
                 r"%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe",
                 r"%ProgramFiles%\Microsoft\Edge\Application\msedge.exe",
@@ -351,7 +368,7 @@ class FitgirlExtractorApp:
         
         # Helper function to generate driver safely
         def create_driver(version=None):
-            if browser_name.lower() == 'firefox':
+            if browser_name.lower() in ('firefox', 'zen'):
                 from selenium import webdriver
                 from selenium.webdriver.firefox.options import Options
                 opts = Options()
