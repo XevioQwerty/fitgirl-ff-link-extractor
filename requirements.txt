@@ -1,5 +1,5 @@
 setuptools
 requests
 beautifulsoup4
-seleniumbase>=4.30
+nodriver>=0.50
 selenium>=4.20

@@ -14,14 +14,14 @@ from urllib.parse import urlparse
 import requests
 from bs4 import BeautifulSoup
 
+from driver_layer import build_driver, extract_direct_url
+
 APP_NAME = "FitGirl FF Link Extractor"
 APP_VERSION = "2.0"
 POLL_SEC = 0.25
 PER_LINK_TIMEOUT_SEC = 45
 DEFAULT_CONCURRENCY = 4
 MAX_CONCURRENCY = 8
-
-WINDOW_OPEN_RE = re.compile(r'window\.open\(\s*["\']([^"\']+)["\']')
 
 
 def config_path() -> Path:
@@ -131,76 +131,6 @@ def find_browser(selected: str) -> tuple[str, str] | None:
     return None
 
 
-def build_driver(browser_key: str, executable: str):
-    """Return a Selenium-style driver that defeats fuckingfast's Turnstile.
-
-    Chromium family (chrome/edge/brave/chromium): SeleniumBase UC Mode. The uc patcher
-    operates on chromedriver, and SeleniumBase launches Edge/Brave against that patched
-    driver by pointing binary_location at the alt binary — this is what fixes Edge for real.
-    Firefox family (firefox/zen): plain selenium Firefox with privacy prefs. Good enough
-    against fuckingfast's Turnstile widget today.
-    """
-    if browser_key in ("firefox", "zen"):
-        from selenium import webdriver
-        from selenium.webdriver.firefox.options import Options
-        opts = Options()
-        opts.binary_location = executable
-        opts.set_preference("dom.webdriver.enabled", False)
-        opts.set_preference("useAutomationExtension", False)
-        opts.set_preference("privacy.resistFingerprinting", False)
-        opts.set_preference("media.volume_scale", "0.0")
-        return webdriver.Firefox(options=opts)
-
-    # Chromium family via SeleniumBase UC Mode
-    from seleniumbase import Driver
-    sb_browser = "edge" if browser_key == "edge" else "chrome"
-    return Driver(
-        uc=True,
-        browser=sb_browser,
-        binary_location=executable,
-        headless=False,
-        incognito=False,
-        do_not_track=True,
-        locale_code="en",
-    )
-
-
-def extract_direct_url(driver) -> str | None:
-    """One cheap probe. Returns a direct URL if the page has revealed it."""
-    try:
-        # Preferred: the Download button sets up window.open(<direct>) in an onclick handler.
-        js = (
-            "var el=document.querySelector('a[onclick*=\"window.open\"], button[onclick*=\"window.open\"]');"
-            "if(el){var m=el.getAttribute('onclick').match(/window\\.open\\(\\s*[\"']([^\"']+)/);"
-            "if(m){return m[1];}} return null;"
-        )
-        url = driver.execute_script(js)
-        if url:
-            return url
-    except Exception:
-        pass
-    try:
-        m = WINDOW_OPEN_RE.search(driver.page_source)
-        if m:
-            return m.group(1)
-    except Exception:
-        pass
-    return None
-
-
-def click_turnstile(driver) -> None:
-    """Nudge the Turnstile widget if the auto-solve stalls. Harmless if nothing to click."""
-    try:
-        driver.execute_script(
-            "var f=document.querySelector('iframe[src*=\"challenges.cloudflare.com\"]');"
-            "if(f){var r=f.getBoundingClientRect();"
-            "var ev=new MouseEvent('click',{bubbles:true,clientX:r.left+20,clientY:r.top+28});"
-            "f.dispatchEvent(ev);}"
-        )
-    except Exception:
-        pass
-
-
 class WorkerPool:
     """Opens N tabs in one browser and feeds links to them round-robin."""
 
@@ -254,7 +184,6 @@ class WorkerPool:
 
     def _poll_tab(self, handle: str) -> str | None:
         deadline = time.time() + PER_LINK_TIMEOUT_SEC
-        nudged = False
         while time.time() < deadline and not self.stop_flag.is_set():
             time.sleep(POLL_SEC)
             with self._lock:
@@ -265,9 +194,6 @@ class WorkerPool:
                 url = extract_direct_url(self.driver)
                 if url:
                     return url
-                if not nudged and time.time() > deadline - PER_LINK_TIMEOUT_SEC + 6:
-                    click_turnstile(self.driver)
-                    nudged = True
         return None
 
 
