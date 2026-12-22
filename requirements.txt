@@ -1,4 +1,5 @@
 setuptools
 requests
 beautifulsoup4
-undetected-chromedriver
+seleniumbase>=4.30
+selenium>=4.20
