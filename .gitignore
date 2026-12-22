@@ -33,6 +33,9 @@ MANIFEST
 *.spec
 !FitGirl-Link-Extractor.spec
 
+# Built EXE lives at repo root but is a build artifact, not source
+/FitGirl-Link-Extractor.exe
+
 # Installer logs
 pip-log.txt
 pip-delete-this-directory.txt
